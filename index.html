@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead tracker</title>
+<meta name="claude:search" content="A simple sales CRM for a small services business: track leads through stages from new to won or lost on a drag-and-drop board or a searchable list. Each lead keeps contact details, the service they want, deal value, a next follow-up date and an activity log, with overdue and due-today follow-ups shown at the top. Similar to a Trello-style sales pipeline or a lightweight HubSpot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123341);--ink:light-dark(#13242e,#e6efec);--soft:light-dark(#4b5d66,#a9bcc0);--line:light-dark(#d9dccb,#24404c);--card:light-dark(#fff,#102a35);--col:light-dark(#f0f1e4,#0a1820);--brown:light-dark(#a8551b,#e39a5f);--mag:light-dark(#d6127e,#ff5aa8);--ok:light-dark(#2f7d5e,#5cc79c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,2.5vw,32px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{background:var(--sea)}
+.in{max-width:1400px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px}
+.fig b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.fig span{font-size:14px;color:var(--soft)}
+.fig.hot b{color:var(--mag)}
+button,select.btn{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+button.ghost{border-color:var(--line)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+input,select,textarea{font:16px Overpass,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:7px;padding:9px 10px;min-height:44px;width:100%}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-size:14px;color:var(--soft)}
+label>input,label>select,label>textarea{margin-top:3px;display:block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.tools .s{flex:1 1 220px;max-width:360px}
+.tools select{width:auto}
+#msg{font-size:14px;color:var(--brown)}
+.due{border:2px solid var(--mag);border-radius:10px;padding:10px 14px;margin-bottom:16px;background:var(--card)}
+.due h2{font-size:17px;margin:0 0 4px;font-weight:800}
+.due ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
+.due a,.due button.l{color:var(--ink);font:inherit;border:0;padding:0;min-height:0;background:none;text-decoration:underline;cursor:pointer}
+.late{color:var(--mag);font-weight:600}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+.col{background:var(--col);border-radius:10px;padding:10px;min-height:240px;scroll-snap-align:start;border:2px solid transparent}
+.col.over{border-color:var(--mag)}
+.col h3{display:flex;justify-content:space-between;gap:8px;font-size:16px;margin:2px 2px 10px;font-weight:800}
+.col h3 small{font-weight:600;color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.col[data-s=won] h3{color:var(--ok)}.col[data-s=lost] h3{color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:grab;display:block;width:100%;text-align:left;font:inherit;color:inherit;min-height:0}
+.card:hover{border-color:var(--ink)}
+.card b{display:block;font-size:16px;line-height:1.25}
+.card .m{font-size:13px;color:var(--soft);display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px}
+.card .v{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--sea);color:var(--ink);margin-top:6px}
+.emptycol{font-size:14px;color:var(--soft);padding:6px 4px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 6px;white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--col)}
+.welcome{border:2px dashed var(--line);border-radius:12px;padding:clamp(18px,4vw,40px);text-align:center;margin-bottom:16px}
+.welcome h2{font-size:clamp(22px,3vw,30px);margin:0 0 6px;font-weight:800}
+.welcome p{color:var(--soft);margin:0 auto 14px;max-width:52ch}
+dialog{border:0;border-radius:12px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px -20px #0009}
+dialog::backdrop{background:#0d1c24a0}
+dialog form{padding:20px clamp(16px,3vw,26px)}
+dialog h2{margin:0 0 12px;font-weight:800;font-size:24px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px}
+.w{grid-column:1/-1}
+.log{list-style:none;padding:0;margin:6px 0 0;font-size:14px;max-height:180px;overflow:auto}
+.log li{padding:5px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--soft);margin-right:8px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row input{flex:1 1 200px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:16px;align-items:center}
+.acts div{display:flex;gap:8px;flex-wrap:wrap}
+.wa{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:#25d366;color:#0b2a17;font-weight:600;text-decoration:none}
+footer{border-top:2px solid var(--ink);margin-top:30px;font-size:14px;color:var(--soft)}
+footer a{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .12s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="in">
+<div class="top">
+<h1>Lead tracker</h1>
+<button class="pri" id="addTop">Add lead</button>
+</div>
+<div class="figs" id="figs"></div>
+</div></header>
+
+<main class="band"><div class="in">
+<div class="tools">
+<input class="s" id="q" type="search" placeholder="Search name, business, phone" aria-label="Search leads">
+<select id="fsvc" class="btn" aria-label="Filter by service"></select>
+<button id="vBoard" aria-pressed="true">Board</button>
+<button id="vList" aria-pressed="false">List</button>
+<select id="cur" class="btn" aria-label="Currency"><option>OMR</option><option>AED</option></select>
+<button id="csv" class="ghost">Export CSV</button>
+<span id="msg" role="status"></span>
+</div>
+<div id="due"></div>
+<div id="welcome"></div>
+<div id="view"></div>
+</div></main>
+
+<footer class="band"><div class="in">Made by Faijas · <a href="https://autotechserve.com/">AutoTechServe</a></div></footer>
+
+<dialog id="dlg">
+<form id="f" method="dialog" autocomplete="off">
+<h2 id="dlgT">Add lead</h2>
+<div class="g">
+<label>Contact name<input id="l_name" required></label>
+<label>Business<input id="l_biz"></label>
+<label>Phone or WhatsApp<input id="l_phone" type="tel" placeholder="+968 …"></label>
+<label>Email<input id="l_email" type="email"></label>
+<label>Service wanted<select id="l_svc"></select></label>
+<label>Source<select id="l_src"></select></label>
+<label>Deal value<input id="l_val" type="number" min="0" step="any"></label>
+<label>Stage<select id="l_stage"></select></label>
+<label>Next follow-up<input id="l_next" type="date"></label>
+<label>Country<select id="l_cty"><option>Oman</option><option>UAE</option><option>Other</option></select></label>
+<label class="w">Notes<textarea id="l_notes"></textarea></label>
+</div>
+<div id="logWrap" class="w">
+<label for="l_logtxt" style="margin-top:12px">Activity</label>
+<div class="row"><input id="l_logtxt" placeholder="Called, sent proposal, met at office…"><button type="button" id="logAdd" class="ghost">Add note</button></div>
+<ul class="log" id="log"></ul>
+</div>
+<div class="acts">
+<div><a class="wa" id="wa" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a><button type="button" id="del" class="ghost" hidden>Delete</button></div>
+<div><button type="button" id="cancel" class="ghost">Cancel</button><button type="submit" class="pri" id="ok">Save lead</button></div>
+</div>
+</form>
+</dialog>
+
+<script>
+{
+const STAGES=[["new","New"],["contacted","Contacted"],["meeting","Meeting booked"],["proposal","Proposal sent"],["won","Won"],["lost","Lost"]];
+const SERVICES=["Website","Google Business Profile","Social media content","WhatsApp replies","E-invoicing (Fawtara)","POS / business software","Other"];
+const SOURCES=["WhatsApp","Referral","Google Maps","Website","Instagram","Walk-in","Cold call","Other"];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const fd=s=>{if(!s)return"";const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+const stageName=s=>(STAGES.find(x=>x[0]===s)||STAGES[0])[1];
+const open=l=>!["won","lost"].includes(l.stage);
+
+let leads=[],db=null,local=false,view="board",editing=null,draftLog=[];
+const LK="atsLeadTracker.v1";
+const ls={get(k,d){try{const v=localStorage.getItem(LK+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(LK+k,JSON.stringify(v))}catch{}}};
+let cur=ls.get(".cur","OMR");
+const money=v=>`${cur} ${new Intl.NumberFormat("en",{maximumFractionDigits:cur==="OMR"?3:2}).format(+v||0)}`;
+
+$("l_svc").innerHTML=SERVICES.map(s=>`<option>${s}</option>`).join("");
+$("l_src").innerHTML=SOURCES.map(s=>`<option>${s}</option>`).join("");
+$("l_stage").innerHTML=STAGES.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+$("fsvc").innerHTML=`<option value="">All services</option>`+SERVICES.map(s=>`<option>${s}</option>`).join("");
+$("cur").value=cur;
+
+let mt;function say(t){$("msg").textContent=t;clearTimeout(mt);mt=setTimeout(()=>$("msg").textContent="",4000)}
+
+function filtered(){
+ const q=$("q").value.trim().toLowerCase(),sv=$("fsvc").value;
+ return leads.filter(l=>(!sv||l.svc===sv)&&(!q||[l.name,l.biz,l.phone,l.email,l.notes].join(" ").toLowerCase().includes(q)));
+}
+function figs(){
+ const t=today(),o=leads.filter(open),won=leads.filter(l=>l.stage==="won"),closed=won.length+leads.filter(l=>l.stage==="lost").length;
+ const due=o.filter(l=>l.next&&l.next<=t).length;
+ const F=[["Open leads",o.length],["Open pipeline",money(o.reduce((a,l)=>a+(+l.val||0),0))],["Won",money(won.reduce((a,l)=>a+(+l.val||0),0))],["Win rate",closed?Math.round(won.length/closed*100)+"%":"—"],["Follow-ups due",due,due>0]];
+ $("figs").innerHTML=F.map(([k,v,h])=>`<div class="fig${h?" hot":""}"><b>${esc(v)}</b><span>${k}</span></div>`).join("");
+}
+function dueBox(){
+ const t=today(),d=leads.filter(l=>open(l)&&l.next&&l.next<=t).sort((a,b)=>a.next.localeCompare(b.next));
+ $("due").innerHTML=d.length?`<div class="due"><h2>Follow up today</h2><ul>${d.map(l=>`<li><button class="l" data-id="${esc(l.id)}">${esc(l.name)}${l.biz?", "+esc(l.biz):""}</button> <span class="${l.next<t?"late":""}">${l.next<t?"overdue since "+esc(fd(l.next)):"today"}</span></li>`).join("")}</ul></div>`:"";
+}
+function cardHTML(l){
+ const t=today(),late=open(l)&&l.next&&l.next<t;
+ return `<button class="card" draggable="true" data-id="${esc(l.id)}"><b>${esc(l.name)}</b>${l.biz?`<span style="font-size:14px">${esc(l.biz)}</span>`:""}
+<span class="m">${l.val?`<span class="v">${esc(money(l.val))}</span>`:""}${l.next&&open(l)?`<span class="${late?"late":""}">Follow up ${esc(fd(l.next))}</span>`:""}</span>
+<span class="tag">${esc(l.svc)}</span></button>`;
+}
+function render(){
+ figs();dueBox();
+ $("welcome").innerHTML=leads.length?"":`<div class="welcome"><h2>Your pipeline is empty</h2><p>Add each business that asks about a website, Google profile, WhatsApp replies or e-invoicing. Drag cards across the board as the deal moves.</p><button class="pri" id="addFirst">Add your first lead</button></div>`;
+ const L=filtered();
+ if(view==="board"){
+  $("view").innerHTML=`<div class="board">${STAGES.map(([s,n])=>{const c=L.filter(l=>l.stage===s).sort((a,b)=>(a.next||"9").localeCompare(b.next||"9"));const sum=c.reduce((a,l)=>a+(+l.val||0),0);
+  return `<section class="col" data-s="${s}"><h3>${n} <small>${c.length}${sum?" · "+esc(money(sum)):""}</small></h3>${c.map(cardHTML).join("")||`<div class="emptycol">${s==="new"?"New enquiries land here.":"Drop a card here."}</div>`}</section>`}).join("")}</div>`;
+ }else{
+  const rows=[...L].sort((a,b)=>(a.next||"9").localeCompare(b.next||"9"));
+  $("view").innerHTML=rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Business</th><th>Phone</th><th>Service</th><th>Stage</th><th>Next follow-up</th><th>Value</th></tr></thead><tbody>${rows.map(l=>`<tr class="click" data-id="${esc(l.id)}" tabindex="0"><td><b>${esc(l.name)}</b></td><td>${esc(l.biz)}</td><td>${esc(l.phone)}</td><td>${esc(l.svc)}</td><td>${esc(stageName(l.stage))}</td><td class="${open(l)&&l.next&&l.next<today()?"late":""}">${esc(fd(l.next))}</td><td class="n">${l.val?esc(money(l.val)):""}</td></tr>`).join("")}</tbody></table></div>`:(leads.length?`<p class="emptycol">No lead matches that search.</p>`:"");
+ }
+}
+
+/* storage */
+async function put(l){
+ l.updated=new Date().toISOString();
+ if(db){const {id,...rest}=l;await db.doc("leads/"+id).set(rest)}
+ else{const i=leads.findIndex(x=>x.id===l.id);if(i<0)leads.push(l);else leads[i]=l;ls.set(".leads",leads);render()}
+}
+async function remove(id){
+ if(db)await db.doc("leads/"+id).delete();
+ else{leads=leads.filter(l=>l.id!==id);ls.set(".leads",leads);render()}
+}
+
+/* editor */
+const F=["name","biz","phone","email","svc","src","val","stage","next","cty","notes"];
+function waLink(p){const d=String(p||"").replace(/\D/g,"");return d.length>=8?"https://wa.me/"+d:""}
+function drawLog(){$("log").innerHTML=draftLog.slice().reverse().map(e=>`<li><time>${esc(new Date(e.t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}</time>${esc(e.text)}</li>`).join("")||`<li style="color:var(--soft)">No activity yet.</li>`}
+function openEd(id,draft){
+ const l=id?leads.find(x=>x.id===id):null;if(id&&!l)return;
+ editing=id||null;
+ const v=draft||l||{svc:SERVICES[0],src:SOURCES[0],stage:"new",cty:"Oman",next:today()};
+ F.forEach(k=>$("l_"+k).value=v[k]??"");
+ draftLog=[...((draft?draft.log:l?.log)||[])];drawLog();$("l_logtxt").value="";
+ $("dlgT").textContent=l?"Edit lead":"Add lead";$("del").hidden=!l;$("del").textContent="Delete";delete $("del").dataset.armed;
+ updWa();
+ if(!$("dlg").open)$("dlg").showModal();$("l_name").focus();
+}
+function updWa(){const u=waLink($("l_phone").value);$("wa").hidden=!u;if(u)$("wa").href=u}
+function readForm(){const o={};F.forEach(k=>o[k]=$("l_"+k).value.trim());o.log=draftLog;return o}
+$("l_phone").addEventListener("input",updWa);
+$("logAdd").addEventListener("click",()=>{const t=$("l_logtxt").value.trim();if(!t)return;draftLog.push({t:new Date().toISOString(),text:t});$("l_logtxt").value="";drawLog();snap()});
+$("l_logtxt").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("logAdd").click()}});
+$("cancel").addEventListener("click",()=>{$("dlg").close();editing=null;snap()});
+$("dlg").addEventListener("close",()=>{editing=null;snap()});
+$("f").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const v=readForm();if(!v.name){$("l_name").focus();return}
+ const old=editing?leads.find(x=>x.id===editing):null;
+ const l={...(old||{}),...v,id:old?.id||"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),created:old?.created||new Date().toISOString()};
+ if(old&&old.stage!==l.stage)l.log=[...l.log,{t:new Date().toISOString(),text:`Moved to ${stageName(l.stage)}`}];
+ if(!old)l.log=[{t:new Date().toISOString(),text:"Lead added"},...l.log];
+ try{await put(l);$("dlg").close();say(`Saved ${l.name}${local?" in this browser only":""}.`)}catch{say("Could not save. Try again.")}
+});
+$("del").addEventListener("click",async()=>{
+ const b=$("del");if(!b.dataset.armed){b.dataset.armed=1;b.textContent="Confirm delete";return}
+ const id=editing;try{await remove(id);$("dlg").close();say("Lead deleted.")}catch{say("Could not delete.")}
+});
+
+/* board interactions */
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-id]");if(t&&!t.closest("dialog")){openEd(t.dataset.id);return}
+ if(e.target.closest("#addFirst,#addTop"))openEd(null);
+});
+$("view").addEventListener("keydown",e=>{const r=e.target.closest("tr[data-id]");if(r&&e.key==="Enter")openEd(r.dataset.id)});
+$("view").addEventListener("dragstart",e=>{const c=e.target.closest(".card");if(c)e.dataTransfer.setData("text/plain",c.dataset.id)});
+$("view").addEventListener("dragover",e=>{const c=e.target.closest(".col");if(c){e.preventDefault();document.querySelectorAll(".col.over").forEach(x=>x!==c&&x.classList.remove("over"));c.classList.add("over")}});
+$("view").addEventListener("dragleave",e=>{const c=e.target.closest(".col");if(c&&!c.contains(e.relatedTarget))c.classList.remove("over")});
+$("view").addEventListener("drop",async e=>{
+ const c=e.target.closest(".col");if(!c)return;e.preventDefault();c.classList.remove("over");
+ const l=leads.find(x=>x.id===e.dataTransfer.getData("text/plain"));if(!l||l.stage===c.dataset.s)return;
+ const n={...l,stage:c.dataset.s,log:[...(l.log||[]),{t:new Date().toISOString(),text:`Moved to ${stageName(c.dataset.s)}`}]};
+ if(!db){Object.assign(l,n)}
+ try{await put(n);say(`${l.name} moved to ${stageName(n.stage)}.`)}catch{say("Could not move it.")}
+});
+$("q").addEventListener("input",()=>{render();snap()});
+$("fsvc").addEventListener("change",()=>{render();snap()});
+$("cur").addEventListener("change",()=>{cur=$("cur").value;ls.set(".cur",cur);render()});
+function setView(v){view=v;$("vBoard").setAttribute("aria-pressed",v==="board");$("vList").setAttribute("aria-pressed",v==="list");render();snap()}
+$("vBoard").addEventListener("click",()=>setView("board"));
+$("vList").addEventListener("click",()=>setView("list"));
+
+/* csv */
+let downloads=null;
+function csv(){
+ const H=["Name","Business","Phone","Email","Country","Service","Source","Stage","Value ("+cur+")","Next follow-up","Notes","Created"];
+ const q=v=>{const s=String(v??"");return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ return [H,...leads.map(l=>[l.name,l.biz,l.phone,l.email,l.cty,l.svc,l.src,stageName(l.stage),l.val,l.next,l.notes,(l.created||"").slice(0,10)])].map(r=>r.map(q).join(",")).join("\n");
+}
+$("csv").addEventListener("click",async()=>{
+ if(!leads.length){say("No leads to export yet.");return}
+ if(downloads){try{await downloads.save({filename:`leads-${today()}.csv`,data:new Blob([csv()],{type:"text/csv"})});say("Exported.")}catch{say("Export was cancelled.")}}
+ else{try{await navigator.clipboard.writeText(csv());say("CSV copied to the clipboard.")}catch{say("Export isn't available here.")}}
+});
+addEventListener("claude:export",e=>e.detail.setRows("#view",leads.map(l=>({Name:l.name,Business:l.biz,Phone:l.phone,Email:l.email,Service:l.svc,Source:l.src,Stage:stageName(l.stage),Value:l.val,"Next follow-up":l.next,Notes:l.notes}))));
+
+/* reload safety */
+function snap(){window.claude?.hot?.snapshot?.(()=>({view,q:$("q").value,svc:$("fsvc").value,ed:$("dlg").open?{id:editing,draft:readForm()}:null}))}
+$("f").addEventListener("input",snap);
+
+/* boot */
+async function connect(){
+ const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+ use("downloads").then(x=>downloads=x);
+ const d=await use("db");
+ if(d){
+  db=d;
+  const timer=setTimeout(()=>{if(!leads.length)$("view").insertAdjacentHTML("afterbegin",'<p class="emptycol">Leads are taking a while to load.</p>')},10000);
+  db.collection("leads").onSnapshot(s=>{clearTimeout(timer);leads=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{clearTimeout(timer);say("Could not load leads.")});
+ }else{
+  local=true;leads=ls.get(".leads",[]);render();
+  if(!leads.length)say("Leads are kept in this browser only.");
+ }
+}
+function start(d){
+ view=d?.view||"board";$("q").value=d?.q||"";$("fsvc").value=d?.svc||"";
+ setView(view);connect();
+ if(d?.ed)openEd(d.ed.id,d.ed.draft);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
