@@ -6,28 +6,28 @@
 <title>Lead tracker</title>
 <meta name="claude:search" content="A simple sales CRM for a small services business: track leads through stages from new to won or lost on a drag-and-drop board or a searchable list. Each lead keeps contact details, the service they want, deal value, a next follow-up date and an activity log, with overdue and due-today follow-ups shown at the top. Similar to a Trello-style sales pipeline or a lightweight HubSpot.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123341);--ink:light-dark(#13242e,#e6efec);--soft:light-dark(#4b5d66,#a9bcc0);--line:light-dark(#d9dccb,#24404c);--card:light-dark(#fff,#102a35);--col:light-dark(#f0f1e4,#0a1820);--brown:light-dark(#a8551b,#e39a5f);--mag:light-dark(#d6127e,#ff5aa8);--ok:light-dark(#2f7d5e,#5cc79c)}
+:root{color-scheme:light dark;--bg:light-dark(#f7f8fa,#0b0f14);--sea:light-dark(#ffffff,#151c24);--ink:light-dark(#11161c,#f5f7fa);--soft:light-dark(#5b6b7a,#9aa7b4);--line:light-dark(#e4e9ef,#26313d);--card:light-dark(#fff,#1b2530);--col:light-dark(#eef1f6,#121820);--brown:light-dark(#5b4bd6,#a99cff);--mag:#6c5ce7;--ok:light-dark(#00a67e,#00d4a6)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
 .band{padding-block:clamp(18px,2.5vw,32px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
-header{background:var(--sea)}
+header{background:var(--sea);border-bottom:1px solid var(--line)}
 .in{max-width:1400px;margin:0 auto}
-h1{font-weight:800;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0}
+h1{font-weight:700;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
 .figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px}
-.fig b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.fig b{display:block;font-size:clamp(22px,3vw,30px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .fig span{font-size:14px;color:var(--soft)}
-.fig.hot b{color:var(--mag)}
-button,select.btn{font:600 15px Overpass,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.fig.hot b{color:var(--brown)}
+button,select.btn{font:600 15px "Plus Jakarta Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:14px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
 button.pri{background:var(--mag);border-color:var(--mag);color:#fff}
 button.ghost{border-color:var(--line)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:3px solid var(--mag);outline-offset:2px}
-input,select,textarea{font:16px Overpass,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:7px;padding:9px 10px;min-height:44px;width:100%}
+input,select,textarea{font:16px "Plus Jakarta Sans",sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;min-height:44px;width:100%}
 textarea{min-height:70px;resize:vertical}
 label{display:block;font-size:14px;color:var(--soft)}
 label>input,label>select,label>textarea{margin-top:3px;display:block}
@@ -35,23 +35,23 @@ label>input,label>select,label>textarea{margin-top:3px;display:block}
 .tools .s{flex:1 1 220px;max-width:360px}
 .tools select{width:auto}
 #msg{font-size:14px;color:var(--brown)}
-.due{border:2px solid var(--mag);border-radius:10px;padding:10px 14px;margin-bottom:16px;background:var(--card)}
-.due h2{font-size:17px;margin:0 0 4px;font-weight:800}
+.due{border:1.5px solid var(--mag);border-radius:20px;padding:10px 14px;margin-bottom:16px;background:var(--card)}
+.due h2{font-size:17px;margin:0 0 4px;font-weight:700}
 .due ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
 .due a,.due button.l{color:var(--ink);font:inherit;border:0;padding:0;min-height:0;background:none;text-decoration:underline;cursor:pointer}
-.late{color:var(--mag);font-weight:600}
+.late{color:var(--brown);font-weight:600}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
-.col{background:var(--col);border-radius:10px;padding:10px;min-height:240px;scroll-snap-align:start;border:2px solid transparent}
+.col{background:var(--col);border-radius:20px;padding:10px;min-height:240px;scroll-snap-align:start;border:2px solid transparent}
 .col.over{border-color:var(--mag)}
-.col h3{display:flex;justify-content:space-between;gap:8px;font-size:16px;margin:2px 2px 10px;font-weight:800}
+.col h3{display:flex;justify-content:space-between;gap:8px;font-size:16px;margin:2px 2px 10px;font-weight:700}
 .col h3 small{font-weight:600;color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
 .col[data-s=won] h3{color:var(--ok)}.col[data-s=lost] h3{color:var(--soft)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:grab;display:block;width:100%;text-align:left;font:inherit;color:inherit;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px;cursor:grab;display:block;width:100%;text-align:left;font:inherit;color:inherit;min-height:0}
 .card:hover{border-color:var(--ink)}
 .card b{display:block;font-size:16px;line-height:1.25}
 .card .m{font-size:13px;color:var(--soft);display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px}
 .card .v{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--sea);color:var(--ink);margin-top:6px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--mag) 18%,transparent);color:var(--ink);margin-top:6px}
 .emptycol{font-size:14px;color:var(--soft);padding:6px 4px}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -60,12 +60,12 @@ td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--col)}
 .welcome{border:2px dashed var(--line);border-radius:12px;padding:clamp(18px,4vw,40px);text-align:center;margin-bottom:16px}
-.welcome h2{font-size:clamp(22px,3vw,30px);margin:0 0 6px;font-weight:800}
+.welcome h2{font-size:clamp(22px,3vw,30px);margin:0 0 6px;font-weight:700}
 .welcome p{color:var(--soft);margin:0 auto 14px;max-width:52ch}
 dialog{border:0;border-radius:12px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px -20px #0009}
-dialog::backdrop{background:#0d1c24a0}
+dialog::backdrop{background:#0b0f14b0}
 dialog form{padding:20px clamp(16px,3vw,26px)}
-dialog h2{margin:0 0 12px;font-weight:800;font-size:24px}
+dialog h2{margin:0 0 12px;font-weight:700;font-size:24px}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px}
 .w{grid-column:1/-1}
 .log{list-style:none;padding:0;margin:6px 0 0;font-size:14px;max-height:180px;overflow:auto}
