@@ -176,6 +176,7 @@ const TPL=[
  ["d10","Day 10 · check-in","Hi {name}, are you still planning to go ahead with {service}? If something needs to change, tell me and I'll update the offer."],
  ["d21","Day 21 · last message","Hi {name}, I don't want to keep messaging you, so this is my last follow-up about {service}. Message me any time you're ready."]
 ];
+const SVC_TEXT={"Website":"your website","Google Business Profile":"your Google Business Profile","Social media content":"your social media content","WhatsApp replies":"WhatsApp replies","E-invoicing (Fawtara)":"Fawtara e-invoicing","POS / business software":"your business software"};
 const TPL_FOR={new:"d0",contacted:"d2",meeting:"d2",proposal:"d5"};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -267,7 +268,7 @@ let tpls={...Object.fromEntries(TPL.map(t=>[t[0],t[2]])),...cleanTpl(ls.get(".tp
 function cleanTpl(o){const r={};for(const [k] of TPL)if(typeof o?.[k]==="string"&&o[k].trim())r[k]=o[k].slice(0,1000);return r}
 $("l_tpl").innerHTML=`<option value="">No message, just open the chat</option>`+TPL.map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
 function waText(){
- const v={name:$("l_name").value.trim()||"there",business:$("l_biz").value.trim()||"your business",service:$("l_svc").value==="Other"?"our services":$("l_svc").value||"our services"};
+ const v={name:$("l_name").value.trim()||"there",business:$("l_biz").value.trim()||"your business",service:SVC_TEXT[$("l_svc").value]||"our services"};
  return (tpls[$("l_tpl").value]||"").replace(/\{(name|business|service)\}/g,(m,k)=>v[k]);
 }
 function updWa(){
