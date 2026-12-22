@@ -40,6 +40,13 @@ label>input,label>select,label>textarea{margin-top:3px;display:block}
 .due ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
 .due a,.due button.l{color:var(--ink);font:inherit;border:0;padding:0;min-height:0;background:none;text-decoration:underline;cursor:pointer}
 .late{color:var(--brown);font-weight:600}
+.remind{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1.5px solid var(--brown);border-radius:20px;padding:10px 14px;margin-bottom:16px;background:var(--card);font-size:15px}
+.remind span{flex:1 1 260px}
+.wabox{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:14px}
+.wabox label{flex:1 1 220px}
+.wapre{flex:1 1 100%;margin:0;font-size:14px;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.hint{font-size:14px;color:var(--soft);margin:0 0 12px}
+[hidden]{display:none!important}
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
 .col{background:var(--col);border-radius:20px;padding:10px;min-height:240px;scroll-snap-align:start;border:2px solid transparent}
 .col.over{border-color:var(--mag)}
@@ -100,8 +107,15 @@ footer a{color:var(--ink)}
 <button id="vList" aria-pressed="false">List</button>
 <select id="cur" class="btn" aria-label="Currency"><option>OMR</option><option>AED</option></select>
 <button id="csv" class="ghost">Export CSV</button>
+<button id="imp" class="ghost">Import CSV</button>
+<button id="bk" class="ghost">Download backup</button>
+<button id="rs" class="ghost">Restore backup</button>
+<button id="tpl" class="ghost">Message templates</button>
+<input type="file" id="impf" accept=".csv,text/csv,text/plain" aria-label="CSV file" hidden>
+<input type="file" id="rsf" accept=".json,application/json" aria-label="Backup file" hidden>
 <span id="msg" role="status"></span>
 </div>
+<div class="remind" id="remind" role="status" hidden><span id="remtxt"></span><button class="pri" id="rembk">Download backup</button><button class="ghost" id="remlater">Remind me tomorrow</button></div>
 <div id="due"></div>
 <div id="welcome"></div>
 <div id="view"></div>
@@ -130,10 +144,23 @@ footer a{color:var(--ink)}
 <div class="row"><input id="l_logtxt" placeholder="Called, sent proposal, met at office…"><button type="button" id="logAdd" class="ghost">Add note</button></div>
 <ul class="log" id="log"></ul>
 </div>
+<div class="wabox" id="wabox" hidden>
+<label>WhatsApp message<select id="l_tpl"></select></label>
+<p class="wapre" id="wapre"></p>
+</div>
 <div class="acts">
 <div><a class="wa" id="wa" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a><button type="button" id="del" class="ghost" hidden>Delete</button></div>
 <div><button type="button" id="cancel" class="ghost">Cancel</button><button type="submit" class="pri" id="ok">Save lead</button></div>
 </div>
+</form>
+</dialog>
+
+<dialog id="tdlg" aria-labelledby="tdlgT">
+<form id="tf" method="dialog" autocomplete="off">
+<h2 id="tdlgT">WhatsApp message templates</h2>
+<p class="hint">{name}, {business} and {service} are filled in from each lead. WhatsApp opens with the message typed in; you press send.</p>
+<div id="tlist"></div>
+<div class="acts"><div><button type="button" id="treset" class="ghost">Use the original messages</button></div><div><button type="button" id="tcancel" class="ghost">Cancel</button><button type="submit" class="pri">Save templates</button></div></div>
 </form>
 </dialog>
 
@@ -142,6 +169,14 @@ footer a{color:var(--ink)}
 const STAGES=[["new","New"],["contacted","Contacted"],["meeting","Meeting booked"],["proposal","Proposal sent"],["won","Won"],["lost","Lost"]];
 const SERVICES=["Website","Google Business Profile","Social media content","WhatsApp replies","E-invoicing (Fawtara)","POS / business software","Other"];
 const SOURCES=["WhatsApp","Referral","Google Maps","Website","Instagram","Walk-in","Cold call","Other"];
+const TPL=[
+ ["d0","Day 0 · first reply","Hi {name}, thank you for contacting us about {service}. When is a good time for a quick call?"],
+ ["d2","Day 2 · follow-up","Hi {name}, just following up on {service}. Do you have any questions I can answer?"],
+ ["d5","Day 5 · after proposal","Hi {name}, did you get a chance to look at our proposal for {service}? I'm happy to go through it with you."],
+ ["d10","Day 10 · check-in","Hi {name}, are you still planning to go ahead with {service}? If something needs to change, tell me and I'll update the offer."],
+ ["d21","Day 21 · last message","Hi {name}, I don't want to keep messaging you, so this is my last follow-up about {service}. Message me any time you're ready."]
+];
+const TPL_FOR={new:"d0",contacted:"d2",meeting:"d2",proposal:"d5"};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -153,7 +188,7 @@ const open=l=>!["won","lost"].includes(l.stage);
 
 let leads=[],db=null,local=false,view="board",editing=null,draftLog=[];
 const LK="atsLeadTracker.v1";
-const ls={get(k,d){try{const v=localStorage.getItem(LK+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(LK+k,JSON.stringify(v))}catch{}}};
+const ls={get(k,d){try{const v=localStorage.getItem(LK+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(LK+k,JSON.stringify(v));return true}catch{return false}}};
 let cur=ls.get(".cur","OMR");
 const money=v=>`${cur} ${new Intl.NumberFormat("en",{maximumFractionDigits:cur==="OMR"?3:2}).format(+v||0)}`;
 
@@ -163,7 +198,7 @@ $("l_stage").innerHTML=STAGES.map(([v,l])=>`<option value="${v}">${l}</option>`)
 $("fsvc").innerHTML=`<option value="">All services</option>`+SERVICES.map(s=>`<option>${s}</option>`).join("");
 $("cur").value=cur;
 
-let mt;function say(t){$("msg").textContent=t;clearTimeout(mt);mt=setTimeout(()=>$("msg").textContent="",4000)}
+let mt;function say(t,ms=4000){$("msg").textContent=t;clearTimeout(mt);mt=setTimeout(()=>$("msg").textContent="",ms)}
 
 function filtered(){
  const q=$("q").value.trim().toLowerCase(),sv=$("fsvc").value;
@@ -186,7 +221,7 @@ function cardHTML(l){
 <span class="tag">${esc(l.svc)}</span></button>`;
 }
 function render(){
- figs();dueBox();
+ figs();dueBox();remind();
  $("welcome").innerHTML=leads.length?"":`<div class="welcome"><h2>Your pipeline is empty</h2><p>Add each business that asks about a website, Google profile, WhatsApp replies or e-invoicing. Drag cards across the board as the deal moves.</p><button class="pri" id="addFirst">Add your first lead</button></div>`;
  const L=filtered();
  if(view==="board"){
@@ -199,14 +234,19 @@ function render(){
 }
 
 /* storage */
-async function put(l){
- l.updated=new Date().toISOString();
- if(db){const {id,...rest}=l;await db.doc("leads/"+id).set(rest)}
- else{const i=leads.findIndex(x=>x.id===l.id);if(i<0)leads.push(l);else leads[i]=l;ls.set(".leads",leads);render()}
+async function put(l){l.updated=new Date().toISOString();await putAll([l])}
+async function putAll(L){
+ if(db){for(const l of L){const {id,...rest}=l;await db.doc("leads/"+id).set(rest)}return}
+ const m=new Map(leads.map(l=>[l.id,l]));L.forEach(l=>m.set(l.id,l));
+ keep([...m.values()],L.length);
+}
+function keep(next,n){
+ if(!ls.set(".leads",next))throw new Error("storage");
+ leads=next;const b=ls.get(".bk",{});ls.set(".bk",{...b,n:(b.n||0)+n,since:b.since||today()});render();
 }
 async function remove(id){
  if(db)await db.doc("leads/"+id).delete();
- else{leads=leads.filter(l=>l.id!==id);ls.set(".leads",leads);render()}
+ else keep(leads.filter(l=>l.id!==id),1);
 }
 
 /* editor */
@@ -220,10 +260,27 @@ function openEd(id,draft){
  F.forEach(k=>$("l_"+k).value=v[k]??"");
  draftLog=[...((draft?draft.log:l?.log)||[])];drawLog();$("l_logtxt").value="";
  $("dlgT").textContent=l?"Edit lead":"Add lead";$("del").hidden=!l;$("del").textContent="Delete";delete $("del").dataset.armed;
- updWa();
+ $("l_tpl").value=TPL_FOR[$("l_stage").value]||"";updWa();
  if(!$("dlg").open)$("dlg").showModal();$("l_name").focus();
 }
-function updWa(){const u=waLink($("l_phone").value);$("wa").hidden=!u;if(u)$("wa").href=u}
+let tpls={...Object.fromEntries(TPL.map(t=>[t[0],t[2]])),...cleanTpl(ls.get(".tpl",{}))};
+function cleanTpl(o){const r={};for(const [k] of TPL)if(typeof o?.[k]==="string"&&o[k].trim())r[k]=o[k].slice(0,1000);return r}
+$("l_tpl").innerHTML=`<option value="">No message, just open the chat</option>`+TPL.map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+function waText(){
+ const v={name:$("l_name").value.trim()||"there",business:$("l_biz").value.trim()||"your business",service:$("l_svc").value==="Other"?"our services":$("l_svc").value||"our services"};
+ return (tpls[$("l_tpl").value]||"").replace(/\{(name|business|service)\}/g,(m,k)=>v[k]);
+}
+function updWa(){
+ const u=waLink($("l_phone").value),t=waText();$("wa").hidden=$("wabox").hidden=!u;$("wapre").textContent=t;
+ if(u)$("wa").href=u+(t?"?text="+encodeURIComponent(t):"");
+}
+["l_name","l_biz","l_svc","l_tpl"].forEach(i=>$(i).addEventListener("input",updWa));
+$("l_stage").addEventListener("change",()=>{$("l_tpl").value=TPL_FOR[$("l_stage").value]||"";updWa()});
+$("tpl").addEventListener("click",()=>{drawTpl(tpls);$("tdlg").showModal()});
+function drawTpl(o){$("tlist").innerHTML=TPL.map(([k,n])=>`<label style="margin-bottom:10px">${n}<textarea id="t_${k}" maxlength="1000">${esc(o[k])}</textarea></label>`).join("")}
+$("treset").addEventListener("click",()=>drawTpl(Object.fromEntries(TPL.map(t=>[t[0],t[2]]))));
+$("tcancel").addEventListener("click",()=>$("tdlg").close());
+$("tf").addEventListener("submit",e=>{e.preventDefault();tpls={...Object.fromEntries(TPL.map(t=>[t[0],t[2]])),...cleanTpl(Object.fromEntries(TPL.map(([k])=>[k,$("t_"+k).value])))};const ok=ls.set(".tpl",tpls);$("tdlg").close();say(ok?"Templates saved.":"Not saved: this browser is blocking storage.")});
 function readForm(){const o={};F.forEach(k=>o[k]=$("l_"+k).value.trim());o.log=draftLog;return o}
 $("l_phone").addEventListener("input",updWa);
 $("logAdd").addEventListener("click",()=>{const t=$("l_logtxt").value.trim();if(!t)return;draftLog.push({t:new Date().toISOString(),text:t});$("l_logtxt").value="";drawLog();snap()});
@@ -237,7 +294,7 @@ $("f").addEventListener("submit",async e=>{
  const l={...(old||{}),...v,id:old?.id||"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),created:old?.created||new Date().toISOString()};
  if(old&&old.stage!==l.stage)l.log=[...l.log,{t:new Date().toISOString(),text:`Moved to ${stageName(l.stage)}`}];
  if(!old)l.log=[{t:new Date().toISOString(),text:"Lead added"},...l.log];
- try{await put(l);$("dlg").close();say(`Saved ${l.name}${local?" in this browser only":""}.`)}catch{say("Could not save. Try again.")}
+ try{await put(l);$("dlg").close();say(`Saved ${l.name}${local?" in this browser only":""}.`)}catch{say(local?"Not saved: this browser is blocking storage or it is full.":"Could not save. Try again.",8000)}
 });
 $("del").addEventListener("click",async()=>{
  const b=$("del");if(!b.dataset.armed){b.dataset.armed=1;b.textContent="Confirm delete";return}
@@ -257,7 +314,6 @@ $("view").addEventListener("drop",async e=>{
  const c=e.target.closest(".col");if(!c)return;e.preventDefault();c.classList.remove("over");
  const l=leads.find(x=>x.id===e.dataTransfer.getData("text/plain"));if(!l||l.stage===c.dataset.s)return;
  const n={...l,stage:c.dataset.s,log:[...(l.log||[]),{t:new Date().toISOString(),text:`Moved to ${stageName(c.dataset.s)}`}]};
- if(!db){Object.assign(l,n)}
  try{await put(n);say(`${l.name} moved to ${stageName(n.stage)}.`)}catch{say("Could not move it.")}
 });
 $("q").addEventListener("input",()=>{render();snap()});
@@ -271,14 +327,94 @@ $("vList").addEventListener("click",()=>setView("list"));
 let downloads=null;
 function csv(){
  const H=["Name","Business","Phone","Email","Country","Service","Source","Stage","Value ("+cur+")","Next follow-up","Notes","Created"];
- const q=v=>{const s=String(v??"");return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const q=v=>{let s=String(v??"");if(/^[=@\t]|^[+-](?![\d\s(])/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  return [H,...leads.map(l=>[l.name,l.biz,l.phone,l.email,l.cty,l.svc,l.src,stageName(l.stage),l.val,l.next,l.notes,(l.created||"").slice(0,10)])].map(r=>r.map(q).join(",")).join("\n");
 }
 $("csv").addEventListener("click",async()=>{
  if(!leads.length){say("No leads to export yet.");return}
- if(downloads){try{await downloads.save({filename:`leads-${today()}.csv`,data:new Blob([csv()],{type:"text/csv"})});say("Exported.")}catch{say("Export was cancelled.")}}
- else{try{await navigator.clipboard.writeText(csv());say("CSV copied to the clipboard.")}catch{say("Export isn't available here.")}}
+ if(await save(`leads-${today()}.csv`,"\ufeff"+csv(),"text/csv"))say("Exported.");
 });
+async function save(name,data,type){
+ const blob=new Blob([data],{type});
+ if(!downloads){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);return true}
+ try{await downloads.save({filename:name,data:blob});return true}catch{say("Download was cancelled.");return false}
+}
+
+/* csv import */
+function parseCSV(t){
+ t=t.replace(/^\ufeff/,"");const first=t.split(/\r?\n/,1)[0],sep=[",",";","\t"].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const rows=[];let row=[],c="",q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch==='"'&&c==="")q=true;
+  else if(ch===sep){row.push(c);c=""}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;row.push(c);rows.push(row);row=[];c=""}
+  else c+=ch}
+ if(c||row.length){row.push(c);rows.push(row)}
+ return rows.filter(r=>r.some(x=>x.trim()));
+}
+const COLS={name:["name","contact","contact name","full name","customer"],biz:["business","company","business name","company name","shop"],phone:["phone","mobile","whatsapp","phone number","mobile number","phone or whatsapp","tel"],email:["email","e-mail","email address"],cty:["country"],svc:["service","service wanted"],src:["source"],stage:["stage","status"],val:["value","deal value","amount"],next:["next follow-up","follow-up","follow up","next follow up"],notes:["notes","note","comments","remarks"],created:["created"]};
+const pick=(v,L,d)=>L.find(x=>x.toLowerCase()===String(v??"").trim().toLowerCase())||d;
+const digits=p=>String(p||"").replace(/\D/g,"").replace(/^00/,"").replace(/^(968|971)(?=\d{8,9}$)/,"").replace(/^0/,"");
+function toDate(v){
+ v=String(v||"").trim();let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/),y,mo,d;
+ if(m)[,y,mo,d]=m.map(Number);
+ else if(m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)){[,d,mo,y]=m.map(Number);if(mo>12)[d,mo]=[mo,d]}
+ else return"";
+ const x=new Date(y,mo-1,d);return x.getMonth()===mo-1&&x.getDate()===d?ymd(x):"";
+}
+const newId=()=>"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+async function importCSV(file){
+ let R;try{if(file.size>1e7)throw 0;R=parseCSV(await file.text())}catch{say("That file could not be read.");return}
+ const H=(R.shift()||[]).map(h=>h.trim().toLowerCase().replace(/\s*\([^)]*\)$/,"")),at={};
+ for(const k in COLS)at[k]=H.findIndex(h=>COLS[k].includes(h));
+ if(at.name<0&&at.biz<0){say("The first row needs column names, with at least Name or Business.",8000);return}
+ const seen=new Set(leads.flatMap(keys)),add=[];let dup=0,bad=0;const now=new Date().toISOString();
+ for(const row of R.slice(0,5000)){
+  const g=(k,n=300)=>at[k]<0?"":(row[at[k]]||"").trim().replace(/^'(?=[=@+-])/,"").slice(0,n);
+  const name=g("name")||g("biz");if(!name){bad++;continue}
+  const val=g("val").replace(/[^\d.]/g,""),cr=toDate(g("created")),st=g("stage").toLowerCase();
+  const l={id:newId(),name,biz:g("biz"),phone:g("phone",40),email:g("email"),cty:pick(g("cty"),["Oman","UAE","Other"],g("cty")?"Other":"Oman"),svc:pick(g("svc"),SERVICES,at.svc<0?SERVICES[0]:"Other"),src:pick(g("src"),SOURCES,"Other"),val:val&&isFinite(val)?val:"",stage:(STAGES.find(x=>x[0]===st||x[1].toLowerCase()===st)||STAGES[0])[0],next:toDate(g("next")),notes:g("notes",4000),created:cr?cr+"T00:00:00.000Z":now,updated:now,log:[{t:now,text:"Imported from CSV"}]};
+  const K=keys(l);if(K.some(k=>seen.has(k))){dup++;continue}
+  K.forEach(k=>seen.add(k));add.push(l);
+ }
+ try{if(add.length)await putAll(add)}catch{say("Not imported: this browser is blocking storage or it is full.",8000);return}
+ say([`Imported ${add.length} lead${add.length===1?"":"s"}.`,dup&&`${dup} skipped as already here.`,bad&&`${bad} skipped without a name.`,R.length>5000&&"Only the first 5,000 rows were read."].filter(Boolean).join(" "),9000);
+}
+function keys(l){const p=digits(l.phone);return p.length>=7?["p"+p]:["n"+[l.name,l.biz].join("|").toLowerCase()]}
+$("imp").addEventListener("click",()=>$("impf").click());
+$("impf").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(f)await importCSV(f)});
+
+/* backup */
+function remind(){
+ const b=local?ls.get(".bk",{}):{},n=b.n||0,age=b.since?(Date.parse(today())-Date.parse(b.since))/864e5:0;
+ $("remind").hidden=!(local&&leads.length&&n&&(n>=10||age>=7)&&b.snooze!==today());
+ $("remtxt").textContent=`${n} change${n===1?"":"s"} since your last backup. Leads are kept only in this browser, and clearing its data deletes them.`;
+}
+async function backup(){
+ if(!leads.length){say("Nothing to back up yet. Add a lead first.");return}
+ if(await save(`leads-backup-${today()}.json`,JSON.stringify({app:"ats-lead-tracker",version:1,exported:new Date().toISOString(),currency:cur,templates:tpls,leads},null,1),"application/json")){say("Backup downloaded.");if(local)ls.set(".bk",{});remind()}
+}
+const str=(v,n=300)=>typeof v==="string"||typeof v==="number"?String(v).slice(0,n):"";
+const iso=v=>isNaN(Date.parse(v))?"":new Date(v).toISOString();
+function cleanLead(r){
+ if(!r||typeof r!=="object"||!/^l[\w-]{1,40}$/.test(r.id)||!str(r.name).trim())return null;
+ return {id:r.id,name:str(r.name),biz:str(r.biz),phone:str(r.phone,40),email:str(r.email),svc:pick(r.svc,SERVICES,"Other"),src:pick(r.src,SOURCES,"Other"),val:isFinite(r.val)&&+r.val>=0?str(r.val,20):"",stage:STAGES.some(x=>x[0]===r.stage)?r.stage:"new",next:/^\d{4}-\d\d-\d\d$/.test(r.next)?r.next:"",cty:pick(r.cty,["Oman","UAE","Other"],"Other"),notes:str(r.notes,4000),created:iso(r.created),updated:iso(r.updated),
+  log:(Array.isArray(r.log)?r.log:[]).slice(-500).filter(e=>e&&iso(e.t)).map(e=>({t:iso(e.t),text:str(e.text,1000)}))};
+}
+async function restore(file){
+ let d;try{if(file.size>2e7)throw 0;d=JSON.parse(await file.text())}catch{say("That file could not be read as a backup.");return}
+ if(d?.app!=="ats-lead-tracker"||!Array.isArray(d.leads)){say("That is not a Lead Tracker backup.");return}
+ const m=new Map(leads.map(l=>[l.id,l])),add=new Map();let same=0,bad=0;const empty=!leads.length;
+ for(const raw of d.leads){const l=cleanLead(raw);if(!l){bad++;continue}const h=add.get(l.id)||m.get(l.id);if(h&&(h.updated||"")>=l.updated){same++;continue}add.set(l.id,l)}
+ try{if(add.size)await putAll([...add.values()])}catch{say("Could not restore: this browser is blocking storage or it is full.",8000);return}
+ if(empty){tpls={...tpls,...cleanTpl(d.templates)};ls.set(".tpl",tpls);if(["OMR","AED"].includes(d.currency)){cur=d.currency;$("cur").value=cur;ls.set(".cur",cur);render()}}
+ say([`Restored ${add.size} lead${add.size===1?"":"s"}.`,same&&`${same} already here.`,bad&&`${bad} could not be read.`].filter(Boolean).join(" "),9000);
+}
+$("bk").addEventListener("click",backup);$("rembk").addEventListener("click",backup);
+$("remlater").addEventListener("click",()=>{ls.set(".bk",{...ls.get(".bk",{}),snooze:today()});remind()});
+$("rs").addEventListener("click",()=>$("rsf").click());
+$("rsf").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(f)await restore(f)});
 addEventListener("claude:export",e=>e.detail.setRows("#view",leads.map(l=>({Name:l.name,Business:l.biz,Phone:l.phone,Email:l.email,Service:l.svc,Source:l.src,Stage:stageName(l.stage),Value:l.val,"Next follow-up":l.next,Notes:l.notes}))));
 
 /* reload safety */
@@ -296,7 +432,7 @@ async function connect(){
   db.collection("leads").onSnapshot(s=>{clearTimeout(timer);leads=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{clearTimeout(timer);say("Could not load leads.")});
  }else{
   local=true;leads=ls.get(".leads",[]);render();
-  if(!leads.length)say("Leads are kept in this browser only.");
+  if(!leads.length)say("Leads are kept in this browser only. Download a backup now and then.",8000);
  }
 }
 function start(d){
